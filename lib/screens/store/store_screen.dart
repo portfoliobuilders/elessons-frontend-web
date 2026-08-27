@@ -45,13 +45,16 @@ class _StoreScreenState extends State<StoreScreen> {
     await context.read<HomeProvider>().refresh(gradeId: gradeId);
   }
 
-  Subject _toView(SubjectModel s) {
+  /// Uses the Store's own resolved [region]/[currency] (never a default) so
+  /// "from …" reflects the signed-in visitor's regional price — preferring
+  /// the backend's already-resolved `price` where the API supplied one.
+  Subject _toView(SubjectModel s, String region, String currency) {
     int priceFrom = 0;
     for (final p in s.products) {
-      final price = p.priceFor();
+      final price = p.resolveDisplayPrice(region: region, currency: currency);
       if (price != null) {
-        final rupees = (price.amountCents / 100).round();
-        if (priceFrom == 0 || rupees < priceFrom) priceFrom = rupees;
+        final amount = (price.amountCents / 100).round();
+        if (priceFrom == 0 || amount < priceFrom) priceFrom = amount;
       }
     }
     return Subject(
@@ -193,7 +196,8 @@ class _StoreScreenState extends State<StoreScreen> {
             meta: totalLessons > 0
                 ? '${subjects.length} subjects · $totalLessons+ lessons'
                 : '${subjects.length} subjects',
-            price: bundle.priceFor(region: region, currency: currency),
+            price: bundle.resolveDisplayPrice(
+                region: region, currency: currency),
             onTap: () => Navigator.pushNamed(
               context,
               AppRoutes.courseDetail,
@@ -231,13 +235,14 @@ class _StoreScreenState extends State<StoreScreen> {
             message: 'Subjects for your class will appear here soon.',
           )
         else
-          _grid(context, subjects, gradeId),
+          _grid(context, subjects, gradeId, region, currency),
       ],
     ),
   );
   }
 
-  Widget _grid(BuildContext context, List<SubjectModel> subjects, String? gradeId) {
+  Widget _grid(BuildContext context, List<SubjectModel> subjects,
+      String? gradeId, String region, String currency) {
     if (context.isDesktop || context.isTablet) {
       return ResponsiveGrid(
         itemCount: subjects.length,
@@ -247,7 +252,7 @@ class _StoreScreenState extends State<StoreScreen> {
         wideDesktopCols: 4,
         childAspectRatio: 1.55,
         itemBuilder: (context, i) => SubjectCard(
-          subject: _toView(subjects[i]),
+          subject: _toView(subjects[i], region, currency),
           onTap: () => Navigator.pushNamed(
             context,
             AppRoutes.courseDetail,
@@ -264,7 +269,7 @@ class _StoreScreenState extends State<StoreScreen> {
         children: [
           Expanded(
             child: SubjectCard(
-              subject: _toView(subjects[i]),
+              subject: _toView(subjects[i], region, currency),
               onTap: () => Navigator.pushNamed(
                 context,
                 AppRoutes.courseDetail,
@@ -276,7 +281,7 @@ class _StoreScreenState extends State<StoreScreen> {
           if (i + 1 < subjects.length)
             Expanded(
               child: SubjectCard(
-                subject: _toView(subjects[i + 1]),
+                subject: _toView(subjects[i + 1], region, currency),
                 onTap: () => Navigator.pushNamed(
                   context,
                   AppRoutes.courseDetail,

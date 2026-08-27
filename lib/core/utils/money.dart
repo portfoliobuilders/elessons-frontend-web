@@ -7,6 +7,7 @@ class Money {
     'INR': '₹',
     'AED': 'د.إ ',
     'USD': '\$',
+    'SAR': 'SAR ',
   };
 
   static String symbol(String currency) => _symbols[currency] ?? '$currency ';
